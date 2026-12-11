@@ -18,6 +18,7 @@ enum e_audio_servicer_cmds
   AUDIO_SERVICER_CMD_REF_MIX,       // read/write, 1 byte: AEC reference, ref_mix_t (0 = (L+R)/2, 1 = left, 2 = right); match the speaker's channel setting
   AUDIO_SERVICER_CMD_WAKE_TIMING,   // read, 8 bytes: how long the last wake word took to be reported, see docs/device-control-spi-protocol.md
   AUDIO_SERVICER_CMD_CH1_AGC,       // read/write, 1 byte: 1 = level the right output channel (wake word) with its own AGC (default), 0 = fixed gain
+  AUDIO_SERVICER_CMD_AEC_MODE,      // read/write, 1 byte: aec_mode_t (0 = mic front end, then AEC on 2 channels; 1 = AEC on all 4 mics, then front end)
 
   NUM_AUDIO_SERVICER_CMDS
 };

@@ -5,7 +5,7 @@
 /*
  * Decides, during playback, whether the echo cancelled mics are dominated by
  * the talker (the DOA may run) or by residual echo (it must not, or it would
- * point at the speaker). Used by the aec4 build, whose DOA runs after the AEC.
+ * point at the speaker). Used in AEC_MODE_RAW_MICS, where the DOA runs after the AEC.
  *
  * Per frame, ratio = AEC output energy / AEC input energy over all mics.
  * With only the speaker playing that is the residual echo, 1 / ERLE; the

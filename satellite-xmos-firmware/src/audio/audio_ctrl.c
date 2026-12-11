@@ -16,6 +16,7 @@ static volatile uint32_t ic_fast_hold;
 static volatile uint32_t ch1_agc;
 static volatile uint32_t ref_mix;
 static volatile uint32_t hpf;
+static volatile uint32_t aec_mode;
 static volatile uint32_t steer_policy;
 static volatile uint32_t conversation;
 /* Incremented after conversation is set by a wake word */
@@ -47,6 +48,7 @@ void audio_ctrl_init(unsigned gain_db, mic_mode_t mode)
     ch1_agc = 1;
     ref_mix = REF_MIX_DOWNMIX;
     hpf = 1;
+    aec_mode = AEC_MODE_FRONTEND_FIRST;
     steer_policy = STEER_POLICY_FOLLOW_SPEECH;
     conversation = 0;
     wake_count = 0;
@@ -152,6 +154,20 @@ ref_mix_t audio_ctrl_get_ref_mix(void)
 uint32_t audio_ctrl_get_t0_word(void)
 {
     return (ch1_tap & 0xFF) | (ic_fast_hold << 8) | (ch1_agc << 9);
+}
+
+int audio_ctrl_set_aec_mode(unsigned mode)
+{
+    if (mode >= AEC_MODE_COUNT) {
+        return -1;
+    }
+    aec_mode = mode;
+    return 0;
+}
+
+aec_mode_t audio_ctrl_get_aec_mode(void)
+{
+    return (aec_mode_t)aec_mode;
 }
 
 void audio_ctrl_set_hpf(unsigned enable)

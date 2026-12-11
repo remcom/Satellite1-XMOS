@@ -414,6 +414,7 @@ void startup_task(void *arg)
 #if ON_TILE(MICARRAY_TILE_NO)
     /* Before the audio servicer and pipeline start using the settings */
     audio_ctrl_init(appconfMIC_GAIN_DB_DEFAULT, appconfMIC_MODE_DEFAULT);
+    (void) audio_ctrl_set_aec_mode(appconfAEC_MODE_DEFAULT);
 #endif
 
 

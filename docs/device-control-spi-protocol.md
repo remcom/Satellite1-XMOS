@@ -328,6 +328,7 @@ Commands:
 | `AUDIO_SERVICER_CMD_REF_MIX` | `10` | Read/write | 1 byte | 2 bytes |
 | `AUDIO_SERVICER_CMD_WAKE_TIMING` | `11` | Read | 8 bytes | 9 bytes |
 | `AUDIO_SERVICER_CMD_CH1_AGC` | `12` | Read/write | 1 byte | 2 bytes |
+| `AUDIO_SERVICER_CMD_AEC_MODE` | `13` | Read/write | 1 byte | 2 bytes |
 
 Read responses start with the command status byte, like the other servicers:
 `[23, status, data...]` on the wire.
@@ -345,9 +346,9 @@ Read responses start with the command status byte, like the other servicers:
   while the result is valid (produced within the last ~0.5 s). Bit `1` is set
   when at least one new result was produced since the previous `DOA` read, so
   a host polling at any rate sees every update; the read clears it. The DOA
-  only updates during speech. In `fixed_delay` it pauses while audio is played
+  only updates during speech. In `AEC_MODE` `0` it pauses while audio is played
   back and for ~400 ms after, so the speaker tail and room reverb do not steer
-  it. In `aec4` it runs on the echo cancelled mics and also updates during
+  it. In `AEC_MODE` `1` it runs on the echo cancelled mics and also updates during
   playback, in the frames where the talker is ~10 dB above the residual echo
   once the AEC has converged; it pauses for 60 ms after playback stops.
 - `MIC_PAIR`: bitmask of the mics feeding pipeline channel 0, then channel 1.
@@ -377,8 +378,8 @@ Read responses start with the command status byte, like the other servicers:
   the talker when the noise reference also hears them (mic pairs, or a beam
   pointing elsewhere). The filter leakage during speech keeps the lib_voice
   timing either way.
-- `HPF`: `1` (default) high-passes both pipeline channels at 100 Hz before the
-  AEC (all four raw mics before the AEC in `aec4`), `0` turns it off. Re-enabling
+- `HPF`: `1` (default) high-passes the four raw mics at 100 Hz before the
+  mic front end and the AEC, `0` turns it off. Re-enabling
   clears the audio filter history. This setting controls the audio path; the DOA
   speech-energy/noise-floor detector always uses a separate 100 Hz high-pass copy
   of the four mics, with independent per-channel history. It does not add another
@@ -403,6 +404,16 @@ Read responses start with the command status byte, like the other servicers:
   speaker leaves most of the echo in the output (simulated: ~8 dB instead of
   ~28 dB echo reduction with the speaker on the left channel). Other values
   are rejected with `SERVICER_WRONG_PAYLOAD`.
+- `AEC_MODE`: the channels the AEC cancels echo on. `0` (default): the mic
+  front end first reduces the four mics to the two pipeline channels (pair,
+  average or beam, see `MIC_MODE`), then the AEC runs on those two; what the
+  `fixed_delay` build did up to v2.0.x. `1`: the AEC runs on all four mics
+  and the mic front end on the echo cancelled mics, so switching pairs or
+  re-steering the beam never disturbs the AEC, and the DOA keeps working
+  during playback (see `DOA`); what the `aec4` build did. `1` costs more
+  processing on the mic tile. A switch resets the AEC, so for the first
+  seconds after it the echo comes through until the filters converge again.
+  Other values are rejected with `SERVICER_WRONG_PAYLOAD`.
 
 - `WAKE_TIMING`: how long the last wake word took to reach the device, to
   check that the wake word window leaves out the right amount of time.
@@ -517,9 +528,9 @@ Positive input with zero residual yields +96.00 dB; zero input with positive
 residual yields -96.00 dB. This ratio is a diagnostic estimate, affected by
 near-end speech and noise; it is not gated on far-end-only playback.
 
-`fixed_delay` reports its two AEC input channels in current mic-front-end
-order (pair/average/beam), while `aec4` reports all four raw AEC microphones
-in N, S, E, W order. `bypass`, or a build skipping the AEC, reports count zero
+`AEC_MODE` `0` reports its two AEC input channels in current mic-front-end
+order (pair/average/beam), while `AEC_MODE` `1` reports all four raw AEC
+microphones in N, S, E, W order. `bypass`, or a build skipping the AEC, reports count zero
 and four unavailable ERLE values. Skipping IC, NS or AGC does not disable AEC
 telemetry or clipping counts. A build without I2S output reports output count
 zero and zero clip counts. Reference availability reflects the configured
@@ -639,11 +650,16 @@ variant. Its successful wire response is `[23, CONTROL_SUCCESS, variant]`.
 | --- | --- | --- |
 | `0` | `fixed_delay` | `satellite1_xmos-<version>.factory.bin` |
 | `1` | `bypass` | not released |
-| `2` | `aec4` | `satellite1_xmos_aec4-<version>.factory.bin` |
+| `2` | `aec4` | `satellite1_xmos_aec4-<version>.factory.bin`, up to v2.0.2 |
 
 Values are never renumbered; new variants get the next free value. Firmware
 built before this command existed answers `CONTROL_BAD_COMMAND`; hosts should
 treat that as `fixed_delay`, the only variant those releases shipped.
+
+After v2.0.2 the `fixed_delay` build also covers `aec4`: it runs the AEC on
+all four mics with `AUDIO_SERVICER_CMD_AEC_MODE` `1`, and no `aec4` image is
+released. A host that wants `aec4` installs the `fixed_delay` image and
+writes `AEC_MODE` `1`.
 
 ## Changelog
 
@@ -657,6 +673,11 @@ treat that as `fixed_delay`, the only variant those releases shipped.
 - Added additive audio servicer command `AUDIO_SERVICER_CMD_REF_MIX` (`10`).
   Both variants now cancel echo against one (mono) speaker reference.
 - `aec4`: the DOA also updates during playback (see `DOA`).
+- Added additive audio servicer command `AUDIO_SERVICER_CMD_AEC_MODE` (`13`).
+  The `fixed_delay` build runs the AEC on the two front end channels (`0`,
+  default) or on all four mics (`1`, what `aec4` did), switched at runtime;
+  the `aec4` build and its release asset are gone. `HPF` now filters the raw
+  mics in both modes.
 
 ### v2.0.0 (protocol stays `0x11`)
 

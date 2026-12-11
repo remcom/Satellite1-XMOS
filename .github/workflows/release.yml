@@ -85,8 +85,8 @@ jobs:
         run: |
           bash tools/ci/log_metadata.sh ./dist/build_metadata.json
 
-      # The Debian package carries the default firmware only; dist/ also holds
-      # the experimental aec4 images, so stage the fixed_delay ones on their own.
+      # The Debian package carries the factory and upgrade images only, so
+      # stage them on their own.
       - name: Package Satellite1 XMOS firmware for Debian
         env:
           PACKAGE_REVISION: ${{ inputs.package_revision || '1' }}
@@ -161,9 +161,6 @@ jobs:
           zip -r --symlinks "${RELEASE_ASSETS_DIR}/${FIRMWARE_ARTIFACT_NAME}-${FIRMWARE_VERSION}.zip" .
           add_asset satellite1_firmware_fixed_delay.factory.bin satellite1_xmos factory.bin
           add_asset satellite1_firmware_fixed_delay.factory.md5 satellite1_xmos factory.md5
-          # Experimental: AEC on all four mics with a mono reference
-          add_asset satellite1_firmware_aec4.factory.bin satellite1_xmos_aec4 factory.bin
-          add_asset satellite1_firmware_aec4.factory.md5 satellite1_xmos_aec4 factory.md5
           ls -l "${RELEASE_ASSETS_DIR}"
 
       - name: Upload assets to release

@@ -1,16 +1,14 @@
 ##******************************************
 ## Create fixed_delay AEC+IC+NS+AGC
-##   fixed_delay: 2 mic channels into the AEC (after the mic front end)
-##   aec4:        4 mic channels into the AEC (the mic front end runs after it)
-##   Both with 1 (mono) reference channel.
+##   The AEC runs on the 2 mic front end channels or on all 4 mics, chosen
+##   at runtime (aec_mode_t), with 1 (mono) reference channel.
 ##
 ## The AEC and IC of lib_voice are INTERFACE libraries, compiled as part of
 ## each tile target, whose AEC state is sized by the aec_conf.h that
 ## lib_voice's generate_schedule() makes for that target (satellite1.cmake).
-## So both variants link the same libraries.
 ##******************************************
 
-foreach(SAT1_AP_NAME fixed_delay aec4)
+foreach(SAT1_AP_NAME fixed_delay)
     set(SAT1_AP_TARGET satellite1_ap_${SAT1_AP_NAME})
     add_library(${SAT1_AP_TARGET} INTERFACE)
     target_sources(${SAT1_AP_TARGET}

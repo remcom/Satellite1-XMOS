@@ -19,7 +19,7 @@ v{[0-255]}.{[0-255]}.{[0-255]}-rc.{[1-255]}
 v{[0-255]}.{[0-255]}.{[0-255]}-dev.{[1-255]}
 ```
 
-The version does not say which build variant (`fixed_delay`, `aec4`, ...) is running, because all variants of a release share it. Read the variant with the separate `DFU_GETVARIANT` command (resid `92`); see [the device-control SPI protocol](device-control-spi-protocol.md) for the values.
+The version does not say which build variant (`fixed_delay`, `bypass`) is running, because all variants of a release share it. Read the variant with the separate `DFU_GETVARIANT` command (resid `92`); see [the device-control SPI protocol](device-control-spi-protocol.md) for the values.
 
 ## Releases
 
@@ -32,13 +32,14 @@ The factory images are attached under their plain name and again with the releas
 | Asset | Versioned asset | Contents |
 | --- | --- | --- |
 | `satellite1_xmos.factory.bin` / `.md5` | `satellite1_xmos-v1.2.0.factory.bin` / `.md5` | Default firmware (fixed_delay) |
-| `satellite1_xmos_aec4.factory.bin` / `.md5` | `satellite1_xmos_aec4-v1.2.0.factory.bin` / `.md5` | Experimental: AEC on all four mics |
 | – | `satellite_firmware_apps-v1.2.0.zip` | All CI build outputs (`.xe`, factory and upgrade images) |
 | – | `satellite1-xmos-firmware_1.2.0-1_all.deb` | Debian package with the default firmware |
 
 The zip is only attached under its versioned name: the Documentation repo unzips `*.zip` from the release, which fails if a release holds more than one zip.
 
-To switch firmware in ESPHome, change `xmos_fw_version` (and pick the variant in the file name):
+Releases up to v2.0.2 also had `satellite1_xmos_aec4` images. Later releases have one image: it runs the AEC on all four mics after `AUDIO_SERVICER_CMD_AEC_MODE` `1` is written (see [the device-control SPI protocol](device-control-spi-protocol.md)).
+
+To switch firmware in ESPHome, change `xmos_fw_version`:
 
 ```yaml
 substitutions:
@@ -51,9 +52,6 @@ memory_flasher:
       image_version: ${xmos_fw_version}
       image_file: https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}/satellite1_xmos-${xmos_fw_version}.factory.bin
       md5_file: https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}/satellite1_xmos-${xmos_fw_version}.factory.md5
-      # aec4 variant:
-      # image_file: https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}/satellite1_xmos_aec4-${xmos_fw_version}.factory.bin
-      # md5_file: https://github.com/remcom/Satellite1-XMOS/releases/download/${xmos_fw_version}/satellite1_xmos_aec4-${xmos_fw_version}.factory.md5
 ```
 
 The workflow can also be started manually (Actions → Build and Release Firmware → Run workflow) to build without publishing; it then uses the given version, or `<last tag>-dev` when left empty.

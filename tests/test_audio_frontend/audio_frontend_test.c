@@ -1287,6 +1287,15 @@ static void test_audio_ctrl(void)
     CHECK(audio_ctrl_set_ref_mix(REF_MIX_COUNT) != 0, "accepted an unknown mix");
     CHECK(audio_ctrl_set_ref_mix(REF_MIX_LEFT) == 0 && audio_ctrl_get_ref_mix() == REF_MIX_LEFT, "mix not set");
 
+    /* AEC mode */
+    CHECK(audio_ctrl_get_aec_mode() == AEC_MODE_FRONTEND_FIRST, "default AEC mode %u", audio_ctrl_get_aec_mode());
+    CHECK(audio_ctrl_set_aec_mode(AEC_MODE_COUNT) != 0 && audio_ctrl_get_aec_mode() == AEC_MODE_FRONTEND_FIRST,
+          "accepted an unknown AEC mode");
+    CHECK(audio_ctrl_set_aec_mode(AEC_MODE_RAW_MICS) == 0 && audio_ctrl_get_aec_mode() == AEC_MODE_RAW_MICS,
+          "AEC mode not set");
+    audio_ctrl_init(20, MIC_MODE_BEAM);
+    CHECK(audio_ctrl_get_aec_mode() == AEC_MODE_FRONTEND_FIRST, "init kept the AEC mode");
+
     CHECK(audio_ctrl_set_ch1_tap(CH1_TAP_NS) == 0, "rejected the NS tap");
 }
 

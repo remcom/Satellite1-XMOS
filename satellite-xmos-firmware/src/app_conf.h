@@ -28,11 +28,7 @@
 #define appconfAUDIO_PIPELINE_REF_CHANNELS      2
 
 /*
- * Channels the AEC cancels echo on, and reference channels it models.
- * 2 / 1 (default): the mic front end reduces the four mics to the two pipeline
- * channels first.
- * 4 / 1 (aec4 build): the AEC runs on all four mics; the mic front end (pairs,
- * beam) runs on the echo cancelled mics, so re-steering never disturbs the AEC.
+ * Reference channels the AEC models.
  *
  * One reference: the single TAS2780 speaker plays one signal, by default the
  * (L+R)/2 downmix (AUDIO_SERVICER_CMD_REF_MIX selects what the reference is
@@ -42,11 +38,21 @@
  * L/R correlation (a new song, a new mix section) makes them misfit again.
  * Simulated (tests/sim_voice): ~13 dB worse ERLE with stereo music.
  */
-#ifndef appconfAUDIO_PIPELINE_AEC_MICS
-#define appconfAUDIO_PIPELINE_AEC_MICS          appconfAUDIO_PIPELINE_CHANNELS
-#endif
 #ifndef appconfAUDIO_PIPELINE_AEC_REF_CHANNELS
 #define appconfAUDIO_PIPELINE_AEC_REF_CHANNELS  1
+#endif
+
+/*
+ * aec_mode_t, see audio/audio_ctrl.h: the channels the AEC cancels echo on.
+ * Runtime adjustable via the audio servicer.
+ *   0 (AEC_MODE_FRONTEND_FIRST): the mic front end reduces the four mics to
+ *     the two pipeline channels first (the former fixed_delay build).
+ *   1 (AEC_MODE_RAW_MICS): the AEC runs on all four mics; the mic front end
+ *     (pairs, beam) runs on the echo cancelled mics, so re-steering never
+ *     disturbs the AEC (the former aec4 build).
+ */
+#ifndef appconfAEC_MODE_DEFAULT
+#define appconfAEC_MODE_DEFAULT                 0 /* AEC_MODE_FRONTEND_FIRST */
 #endif
 
 /* Mic gain in dB, applied after the AEC. Runtime adjustable via the audio servicer. */
@@ -78,26 +84,15 @@
 #define appconfAUDIO_PIPELINE_FRAME_ADVANCE     MIC_ARRAY_CONFIG_SAMPLES_PER_FRAME
 #define appconfAUDIO_SPK_PIPELINE_FRAME_ADVANCE appconfAUDIO_SPK_PL_SR_FACTOR * appconfAUDIO_PIPELINE_FRAME_ADVANCE
 
-/**
- * A positive delay will delay mics
- * A negative delay will delay ref
- */
-#define appconfINPUT_SAMPLES_MIC_DELAY_MS        0
-
 #ifndef appconfPIPELINE_BYPASS
 #define appconfPIPELINE_BYPASS 0
 #endif
 
 #if appconfPIPELINE_BYPASS
-#define appconfAUDIO_PIPELINE_SKIP_STATIC_DELAY  1
 #define appconfAUDIO_PIPELINE_SKIP_AEC           1
 #define appconfAUDIO_PIPELINE_SKIP_IC_AND_VNR    1
 #define appconfAUDIO_PIPELINE_SKIP_NS            1
 #define appconfAUDIO_PIPELINE_SKIP_AGC           1
-#endif
-
-#ifndef appconfAUDIO_PIPELINE_SKIP_STATIC_DELAY
-#define appconfAUDIO_PIPELINE_SKIP_STATIC_DELAY  0
 #endif
 
 #ifndef appconfAUDIO_PIPELINE_SKIP_AEC
