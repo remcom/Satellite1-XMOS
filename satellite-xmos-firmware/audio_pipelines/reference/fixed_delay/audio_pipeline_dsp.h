@@ -18,18 +18,12 @@
 #define AP_FRAME_ADVANCE (240)
 
 /*
- * AEC config: appconfAUDIO_PIPELINE_AEC_MICS x appconfAUDIO_PIPELINE_AEC_REF_CHANNELS,
- * 10 main and 5 shadow filter phases. lib_voice sizes the AEC state from the
+ * AEC config: the state is sized for all four raw mics and one (mono)
+ * reference, 10 main and 5 shadow filter phases. lib_voice sizes it from the
  * aec_conf.h that generate_schedule() makes for each tile target
  * (satellite1.cmake), which defines AEC_MAX_Y_CHANNELS and the others.
+ * aec_init() then runs it on 2 or 4 of them, see aec_mode_t (audio_ctrl.h).
  */
-/* The AEC runs on the raw mics and the mic front end after it (aec4 build) */
-#define AP_AEC_ON_RAW_MICS   (appconfAUDIO_PIPELINE_AEC_MICS == appconfAUDIO_PIPELINE_MIC_COUNT)
-
-/* Delay buffer config */
-#define MAX_DELAY_BUF_CHANNELS (2)
-#define DELAY_BUF_MAX_DELAY_MS                ( 150 )
-#define DELAY_BUF_MAX_DELAY_SAMPLES           ( 16000*DELAY_BUF_MAX_DELAY_MS/1000 )
 
 #include "aec.h"
 #include "agc.h"
@@ -38,8 +32,8 @@
 #include "vnr_features_api.h"
 #include "vnr_inference_api.h"
 
-_Static_assert(AEC_MAX_Y_CHANNELS == appconfAUDIO_PIPELINE_AEC_MICS,
-               "generate_schedule() in satellite1.cmake must match appconfAUDIO_PIPELINE_AEC_MICS");
+_Static_assert(AEC_MAX_Y_CHANNELS == appconfAUDIO_PIPELINE_MIC_COUNT,
+               "generate_schedule() in satellite1.cmake must size the AEC for all raw mics");
 _Static_assert(AEC_MAX_X_CHANNELS == appconfAUDIO_PIPELINE_AEC_REF_CHANNELS,
                "generate_schedule() in satellite1.cmake must match appconfAUDIO_PIPELINE_AEC_REF_CHANNELS");
 
@@ -97,10 +91,6 @@ typedef struct {
 #define AP_FRAME_TX_BYTES   (AP_FRAME_SENDS_REF ? sizeof(frame_data_t) \
                                                 : offsetof(frame_data_t, aec_reference_audio_samples))
 
-typedef struct stage_delay_ctx {
-    StreamBufferHandle_t delay_buf;
-} stage_delay_ctx_t;
-
 typedef struct aec_ctx {
     aec_state_t DWORD_ALIGNED state;
 } aec_ctx_t;
@@ -126,18 +116,5 @@ typedef struct agc_stage_ctx {
     agc_meta_data_t md;
     agc_state_t DWORD_ALIGNED state;
 } agc_stage_ctx_t;
-
-/**
- * Delay buffer contains the configured buffer delay size + 1 frame worth of audio
- * When appconfINPUT_SAMPLES_MIC_DELAY_MS  is positive, the mic is delayed
- * When appconfINPUT_SAMPLES_MIC_DELAY_MS is negative, the mic is "advanced" by delaying ref
- */
-#define ABS(A) ((A >= 0) ? A : -A)
-#define AP_INPUT_SAMPLES_MIC_DELAY_SIZE_PER_CHAN        ( 16000*ABS(appconfINPUT_SAMPLES_MIC_DELAY_MS)/1000 )
-#define AP_INPUT_SAMPLES_MIC_DELAY_CHAN_CNT             ( (appconfINPUT_SAMPLES_MIC_DELAY_MS > 0) ? AEC_MAX_Y_CHANNELS : AEC_MAX_X_CHANNELS )
-#define AP_INPUT_SAMPLES_MIC_DELAY_SIZE_CHAN            ( AP_INPUT_SAMPLES_MIC_DELAY_SIZE_PER_CHAN * AP_INPUT_SAMPLES_MIC_DELAY_CHAN_CNT )
-#define AP_INPUT_SAMPLES_MIC_DELAY_SIZE_CUR_FRAME_WORDS ( AP_INPUT_SAMPLES_MIC_DELAY_CHAN_CNT * appconfAUDIO_PIPELINE_FRAME_ADVANCE)
-#define AP_INPUT_SAMPLES_MIC_DELAY_CUR_FRAME_BYTES      ( AP_INPUT_SAMPLES_MIC_DELAY_SIZE_CUR_FRAME_WORDS * sizeof(int32_t))
-#define AP_INPUT_SAMPLES_MIC_DELAY_BUF_SIZE_BYTES       ( AP_INPUT_SAMPLES_MIC_DELAY_SIZE_CHAN * sizeof(int32_t) )
 
 #endif /* AUDIO_PIPELINE_DSP_H_ */

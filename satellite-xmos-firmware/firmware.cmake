@@ -77,15 +77,14 @@ set(APP_COMMON_LINK_LIBRARIES
 
 #**********************
 # Firmware variants
-#  fixed_delay: AEC+IC+NS+AGC pipeline
+#  fixed_delay: AEC+IC+NS+AGC pipeline. The AEC runs on the two front end
+#               channels or on all four mics, chosen at runtime (aec_mode_t,
+#               AUDIO_SERVICER_CMD_AEC_MODE)
 #  bypass:      fixed_delay build with all DSP stages skipped
-#  aec4:        fixed_delay with the AEC on all four mics and a mono
-#               reference; the mic front end (pairs, beam) runs after the AEC
 #**********************
 set(FFVA_PIPELINES_INT
     fixed_delay
     bypass
-    aec4
 )
 
 #**********************

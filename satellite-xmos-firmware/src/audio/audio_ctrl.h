@@ -37,6 +37,16 @@ typedef enum {
     REF_MIX_COUNT
 } ref_mix_t;
 
+/*
+ * The channels the AEC cancels echo on. Switching re-initialises the AEC, so
+ * the echo comes through for the first seconds until its filters converge.
+ */
+typedef enum {
+    AEC_MODE_FRONTEND_FIRST = 0,    /* the mic front end first, then the AEC on its two channels */
+    AEC_MODE_RAW_MICS       = 1,    /* the AEC on all four mics, then the mic front end */
+    AEC_MODE_COUNT
+} aec_mode_t;
+
 /** Also sets the defaults of the settings below (see the audio servicer commands). */
 void audio_ctrl_init(unsigned mic_gain_db, mic_mode_t mic_mode);
 
@@ -73,7 +83,11 @@ uint32_t audio_ctrl_get_t0_word(void);
 void audio_ctrl_set_ch1_agc(unsigned enable);
 unsigned audio_ctrl_get_ch1_agc(void);
 
-/** High-pass filter (MIC_HPF_CUTOFF_HZ) on both pipeline channels before the AEC. */
+/** \return 0 on success, -1 for an unknown mode */
+int audio_ctrl_set_aec_mode(unsigned mode);
+aec_mode_t audio_ctrl_get_aec_mode(void);
+
+/** High-pass filter (MIC_HPF_CUTOFF_HZ) on the raw mics before the AEC. */
 void audio_ctrl_set_hpf(unsigned enable);
 unsigned audio_ctrl_get_hpf(void);
 

@@ -3,7 +3,10 @@
 ## Variants
 **satellite1_firmware_fixed_delay**
 
-Uses the 'Automatic Delay Estimation and Correction' pipeline of the sln_voice example repository.
+The AEC/IC/NS/AGC pipeline. The AEC runs, chosen at runtime with the audio
+servicer's `AEC_MODE` command, either on the two channels of the mic front end
+(default) or on all four mics, with the mic front end after it (what the former
+`aec4` build did).
 
 **satellite1_firmware_bypass**
 

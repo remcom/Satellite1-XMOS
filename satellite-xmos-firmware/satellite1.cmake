@@ -24,25 +24,15 @@ foreach(FFVA_AP ${FFVA_PIPELINES_INT})
       list(APPEND FFVA_INT_COMPILE_DEFINITIONS appconfFIRMWARE_VARIANT=0)
     elseif(${FFVA_AP} STREQUAL bypass)
       list(APPEND FFVA_INT_COMPILE_DEFINITIONS appconfFIRMWARE_VARIANT=1)
-    elseif(${FFVA_AP} STREQUAL aec4)
-      list(APPEND FFVA_INT_COMPILE_DEFINITIONS appconfFIRMWARE_VARIANT=2)
     else()
       message(FATAL_ERROR "No firmware variant ID for pipeline '${FFVA_AP}'; add one to satellite1.cmake and dfu_cmds.h")
     endif()
 
-    if(${FFVA_AP} STREQUAL aec4)
-      list(APPEND FFVA_INT_COMPILE_DEFINITIONS
-          appconfAUDIO_PIPELINE_AEC_MICS=4
-          appconfAUDIO_PIPELINE_AEC_REF_CHANNELS=1
-      )
-      set(AEC_MICS 4)
-    else()
-      set(AEC_MICS 2)
-    endif()
-    # lib_voice AEC schedule: "<threads> <mics> <references> <main phases> <shadow phases>",
-    # as appconfAUDIO_PIPELINE_AEC_MICS/_REF_CHANNELS (checked in audio_pipeline_dsp.h).
+    # lib_voice AEC schedule: "<threads> <mics> <references> <main phases> <shadow phases>".
     # It writes the aec_conf.h that sizes the AEC state, and the tdist schedule.
-    set(AEC_SCHEDULE "1 ${AEC_MICS} 1 10 5")
+    # Sized for all four raw mics, the largest AEC mode (aec_mode_t); the
+    # pipeline runs it on 2 or 4 (checked in audio_pipeline_dsp.h).
+    set(AEC_SCHEDULE "1 4 1 10 5")
 
     #**********************
     # Tile Targets

@@ -122,4 +122,4 @@ typedef uint8_t dfu_controller_servicer_resid_dfu_getvariant_t;
 // IDs are part of the host protocol: never renumber, only append.
 #define FIRMWARE_VARIANT_FIXED_DELAY (0)
 #define FIRMWARE_VARIANT_BYPASS      (1)
-#define FIRMWARE_VARIANT_AEC4        (2)
+#define FIRMWARE_VARIANT_AEC4        (2)  // up to v2.0.x; fixed_delay now also runs the AEC on all four mics (AUDIO_SERVICER_CMD_AEC_MODE)
