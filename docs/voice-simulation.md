@@ -73,7 +73,7 @@ main results.
 |---|---|---|
 | One (mono) AEC reference in the 2-mic build, instead of L and R | ERLE 11-18 dB -> 27-31 dB; ch1 SNR during double talk +6.5..+12.4 dB; tile 1 RAM -92.9 KB | Adopted (default) |
 | `AUDIO_SERVICER_CMD_REF_MIX`: reference mixed like the speaker plays | Speaker on the left channel: ERLE 7-10 dB -> 27-30 dB | Adopted; the host must set it to match the TAS2780 channel |
-| aec4: DOA after the AEC, echo gate instead of the playback gate | Wake words over music located: beam on the talker for 19 of 24 wake words instead of 0; no steering at the speaker with music alone; command SNR on ch1 mean +0.6 dB (-2.1..+2.5), wake words -0.2 dB | Adopted. CPU of the AEC stage not yet measured on hardware |
+| aec4: DOA after the AEC, echo gate instead of the playback gate | Wake words over music located: beam on the talker for 19 of 24 wake words instead of 0; no steering at the speaker with music alone; command SNR on ch1 mean +0.6 dB (-2.1..+2.5), wake words -0.2 dB | Adopted. CPU: see [AEC stage time](#aec-stage-time) |
 | Clear the IC filter on every re-steer | -0.6..+2.2 dB without music (table below); -0.3..-2.7 dB in all 8 music scenes of `doa_playback` (run once with it on) | Not adopted |
 | BEAM as the default mic mode | -0.6..+0.5 dB against PAIR_EW: a 7.1 cm ring has little directivity in the speech band | Not adopted |
 | Soft limiter and XMOS gain on ch1 | Fewer full scale samples, same distortion against the unclipped signal; +4.9 KB RAM on tile 0 | Not adopted |
@@ -82,6 +82,23 @@ main results.
 The existing IC fast hold (`AUDIO_SERVICER_CMD_IC_FAST_HOLD`, on by default)
 is confirmed: it raises the ch1 SNR of wake words by 1.3..2.8 dB in pair and
 beam modes.
+
+### AEC stage time
+
+Time of the tile 1 AEC stage (AEC, DOA, mic front end in `BEAM`, mic gain) per
+15 ms frame, by `AEC_MODE`. Measured in `xsim` (XTC 15.3.1, 600 MHz, 2026-12-22)
+with a bare-metal bench that calls the same functions with the reference active
+and the DOA running on every frame. Not yet measured on hardware.
+
+| Hardware threads busy on the tile | `AEC_MODE` `0` | `AEC_MODE` `1` |
+|---|---|---|
+| Up to 5 (each thread at full speed) | 6.3 ms (42%) | 10.0 ms (67%) |
+| All 8, all the time | 10.1 ms (67%) | 16.1 ms (107%) |
+
+So mode `1` fits unless more than ~7 of the 8 threads are busy on average while
+the stage runs. The bench has no interrupts, task switches or re-steering
+crossfade. On a device, read `STAGE_STATS_T1_AEC` with the stats servicer: the
+maximum should stay well below 15000 us in mode `1`, with music playing.
 
 ## Build sizes (XTC 15.3.1, tile 1 / tile 0 bytes)
 

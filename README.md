@@ -48,8 +48,10 @@ and does not re-steer until the conversation ends. With the steering policy
 (`AUDIO_SERVICER_CMD_STEER_POLICY`) set to wake words only, other speech never moves
 the beams: a TV stays in the blocking beam, where the IC cancels it.
 
-The right output channel carries a signal without the AGC, for a wake word engine:
-AEC+IC+NS by default, or AEC+IC or AEC only (`AUDIO_SERVICER_CMD_CH1_TAP`). The IC
+The right output channel is for a wake word engine. It carries AEC+IC+NS by default,
+or AEC+IC or AEC only (`AUDIO_SERVICER_CMD_CH1_TAP`), levelled by an AGC of its own
+rather than the left channel's. `AUDIO_SERVICER_CMD_CH1_AGC` `0` turns that AGC off
+and leaves a fixed gain. The IC
 stops adapting within a frame or two of speech onset
 (`AUDIO_SERVICER_CMD_IC_FAST_HOLD`), so it does not learn to cancel the start of a
 wake word when its noise reference also hears the talker. A 100 Hz high-pass
@@ -59,8 +61,10 @@ The mic gain (default 20 dB, range 0..30 dB) is applied after the AEC, so loud e
 not clipped before the AEC can cancel it.
 
 The direction of arrival (DOA) is estimated with GCC-PHAT on the North/South and
-East/West pairs during speech, and only while no audio is played back. It can be read
-by the host and optionally shown on the LED ring (`LED_RING_SERVICER_CMD_DOA_INDICATOR`).
+East/West pairs during speech. With `AEC_MODE` `0` it pauses while audio is played
+back. With `AEC_MODE` `1` it runs on the echo cancelled mics, so it also updates during
+playback once the AEC has converged and the talker is well above the residual echo. It
+can be read by the host and optionally shown on the LED ring (`LED_RING_SERVICER_CMD_DOA_INDICATOR`).
 The speech-energy detector and its noise floor use a private 100 Hz high-pass copy
 of all four mics. This filtering is always active, including when the configurable
 audio HPF is off; it does not filter the streamed audio or change beam timing.
@@ -123,7 +127,7 @@ git submodule update --init --recursive
 ```
 
 ### Setup XTC-Tools
-Download XTX-15.3.1 from https://www.xmos.com/software-tools/
+Download XTC Tools 15.3.1 from https://www.xmos.com/software-tools/
 
 On Mac, the original software requires installing into `/Applications`. If you want to install into another directory, change `XMOS_TOOL_PATH` in `${INSTALL_DIR}/SetEnv.sh` to :
 ```bash
@@ -137,13 +141,13 @@ It is recommended to install it into a virtual environment on Python 3.12 (CI us
 
 ```bash
 python3.12 -m venv .venv
-source activate .venv/bin/activate
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 for later builds simply activate the environment before calling cmake:
 ```bash
-source activate .venv/bin/activate
+source .venv/bin/activate
 ```
 
 

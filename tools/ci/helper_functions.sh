@@ -101,10 +101,11 @@ function create_python_venv() {
 # Function to set up Python environment and install dependencies.
 # The venv is recreated when it is on another Python version, and the
 # requirements are reinstalled whenever requirements.txt changes (tracked by
-# its hash in the venv), so an existing build_venv picks up version bumps.
+# its hash in the venv), so an existing venv picks up version bumps.
+# Arguments: <repo root> [venv dir, default <repo root>/build_venv]
 function setup_python_env() {
     local root=$1
-    local venv_dir="${root}/build_venv"
+    local venv_dir="${2:-${root}/build_venv}"
     local req_file="${root}/requirements.txt"
     local stamp_file="${venv_dir}/.requirements.sha256"
 
@@ -124,8 +125,10 @@ function setup_python_env() {
     req_hash=$(python -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${req_file}")
     if [ ! -f "${stamp_file}" ] || [ "$(cat "${stamp_file}")" != "${req_hash}" ]; then
         echo "Installing ${req_file}..."
+        # A venv made by 'uv venv' without --seed has no pip
+        python -m pip --version >/dev/null 2>&1 || python -m ensurepip --upgrade
         python -m pip install --upgrade pip
-        pip install --no-cache-dir -r "${req_file}"
+        python -m pip install --no-cache-dir -r "${req_file}"
         echo "${req_hash}" > "${stamp_file}"
         echo "Python environment setup complete."
     else
