@@ -329,6 +329,8 @@ Commands:
 | `AUDIO_SERVICER_CMD_WAKE_TIMING` | `11` | Read | 8 bytes | 9 bytes |
 | `AUDIO_SERVICER_CMD_CH1_AGC` | `12` | Read/write | 1 byte | 2 bytes |
 | `AUDIO_SERVICER_CMD_AEC_MODE` | `13` | Read/write | 1 byte | 2 bytes |
+| `AUDIO_SERVICER_CMD_SPEAKER_EQ` | `14` | Read/write | 60 bytes | 61 bytes |
+| `AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS` | `15` | Read | 10 bytes | 11 bytes |
 
 Read responses start with the command status byte, like the other servicers:
 `[23, status, data...]` on the wire.
@@ -416,6 +418,33 @@ Read responses start with the command status byte, like the other servicers:
   so check `STAGE_STATS_T1_AEC` in the stats servicer when using it. A switch resets the AEC, so for the first
   seconds after it the echo comes through until the filters converge again.
   Other values are rejected with `SERVICER_WRONG_PAYLOAD`.
+- `SPEAKER_EQ`: equalizer and limiter on everything the speaker and line-out
+  play, before the AEC reference. One write replaces the whole configuration;
+  the change crossfades over 5 ms. Off (a bit exact pass-through) after boot,
+  and whenever no filter has an effect and the preamp is 0 dB. Little endian:
+
+  | Byte | Type | Field |
+  | --- | --- | --- |
+  | `0` | `uint8` | Version, `1` |
+  | `1` | `int8` | Preamp in 0.5 dB steps, -24..+12 dB |
+  | `2` | `uint8` | Limiter ceiling below full scale in 0.5 dB steps, 0..12 dB |
+  | `3` | `uint8` | Reserved, `0` |
+  | `4 + 7n` | | Filter `n`, 8 in total, applied in order |
+
+  Each filter is `uint8` type (`0` none, `1` peak, `2` low shelf, `3` high
+  shelf, `4` high-pass, `5` low-pass; the passes are 12 dB/oct), `uint16`
+  frequency in Hz (20..20000), `int16` gain in 0.01 dB (-3000..1200, `0` for
+  the passes) and `uint16` Q in 0.01 (10..1000). Values out of range, and
+  filters that boost more than 18 dB together (a preamp below 0 dB counts), are
+  rejected with `SERVICER_WRONG_PAYLOAD`; the previous configuration keeps
+  playing. A read returns the last accepted configuration.
+- `SPEAKER_EQ_STATUS`: byte `0` version `1`; byte `1` state: `0` off, `1`
+  active, `2` overload (switched off after three frames in a row took over
+  8 ms; the next `SPEAKER_EQ` write tries again); byte `2` result of the last
+  write: `0` accepted, `1` invalid, `2` too much boost; byte `3` number of
+  filters supported; then three `uint16`: deepest limiting since the previous
+  read in 0.01 dB, processing time of the last 15 ms frame in us, and the
+  longest since the previous read in us.
 
 - `WAKE_TIMING`: how long the last wake word took to reach the device, to
   check that the wake word window leaves out the right amount of time.
@@ -680,6 +709,11 @@ writes `AEC_MODE` `1`.
   default) or on all four mics (`1`, what `aec4` did), switched at runtime;
   the `aec4` build and its release asset are gone. `HPF` now filters the raw
   mics in both modes.
+- Added additive audio servicer commands `AUDIO_SERVICER_CMD_SPEAKER_EQ`
+  (`14`) and `AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS` (`15`). Playback now has
+  6 ms more latency, also with the equalizer off: 1 ms look-ahead for the
+  limiter and a 5 ms reserve that covers the processing time. Hosts that sync
+  playback should start it 6 ms earlier (Sendspin: `fixed_delay`).
 
 ### v2.0.0 (protocol stays `0x11`)
 

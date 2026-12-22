@@ -30,6 +30,7 @@
 #include "audio_servicer/audio_servicer.h"
 #include "stats_servicer/stats_servicer.h"
 #include "audio/audio_ctrl.h"
+#include "audio/speaker_eq.h"
 #include "audio/stage_stats.h"
 #include "audio/audio_quality.h"
 #include "audio/voice_src.h"
@@ -98,6 +99,19 @@ static inline int32_t ref_mono_sample(int32_t left, int32_t right, ref_mix_t mix
     }
 }
 #endif
+
+void speaker_pipeline_prefill(void *output_app_data)
+{
+#if ON_TILE(SPEAKER_PIPELINE_TILE_NO)
+    (void) output_app_data;
+
+    static int32_t silence[appconfSPK_PLAYOUT_RESERVE_FRAMES][appconfAUDIO_PIPELINE_REF_CHANNELS];
+    rtos_i2s_tx_1(i2s_ctx,
+                  (int32_t*) silence,
+                  appconfSPK_PLAYOUT_RESERVE_FRAMES,
+                  portMAX_DELAY);
+#endif
+}
 
 void speaker_pipeline_output(void *output_app_data,
                         const int32_t *samples,
@@ -413,6 +427,7 @@ void startup_task(void *arg)
 
 #if ON_TILE(MICARRAY_TILE_NO)
     /* Before the audio servicer and pipeline start using the settings */
+    speaker_eq_init();
     audio_ctrl_init(appconfMIC_GAIN_DB_DEFAULT, appconfMIC_MODE_DEFAULT);
     (void) audio_ctrl_set_aec_mode(appconfAEC_MODE_DEFAULT);
 #endif

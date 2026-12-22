@@ -24,6 +24,14 @@ void speaker_pipeline_input(
         size_t frame_count);
 
 /**
+ * Queues appconfSPK_PLAYOUT_RESERVE_FRAMES of silence for the DAC, right after
+ * the first block came in and before it is processed. Input and
+ * output share a clock, so this reserve stays and covers the varying time a
+ * block takes to process. Without it any delay would leave a gap in the audio.
+ */
+void speaker_pipeline_prefill(void *output_app_data);
+
+/**
  * Sends one block to the DAC and passes it on as the AEC reference.
  *
  * \param samples     appconfAUDIO_PIPELINE_REF_CHANNELS x frame_count samples, channel major

@@ -88,7 +88,8 @@ static void i2s_start(void)
             rtos_i2s_mclk_bclk_ratio(appconfAUDIO_CLOCK_FREQUENCY, appconfI2S_AUDIO_SAMPLE_RATE),
             I2S_MODE_I2S,
             2.2 * MIC_ARRAY_CONFIG_SAMPLES_PER_FRAME * 3,
-            1.2 * MIC_ARRAY_CONFIG_SAMPLES_PER_FRAME * 3,
+            /* A block on top of the playout reserve, with some margin, so writing one never waits */
+            MIC_ARRAY_CONFIG_SAMPLES_PER_FRAME * 3 + appconfSPK_PLAYOUT_RESERVE_FRAMES + 144,
             appconfI2S_INTERRUPT_CORE);
 #endif
 #endif

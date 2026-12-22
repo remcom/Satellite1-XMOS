@@ -9,11 +9,15 @@
 #include "audio_servicer.h"
 #include "audio_cmds.h"
 #include "audio/audio_ctrl.h"
+#include "audio/speaker_eq.h"
 
 #include "FreeRTOS.h"
 
 /* DOA update count at the previous DOA read; only the servicer task touches it */
 static uint32_t doa_read_count;
+
+/* speaker_eq_result_t of the last equalizer write, for hosts that don't read the write status */
+static uint8_t speaker_eq_result;
 
 static control_cmd_info_t audio_servicer_resid_cmd_map[] = {
     { AUDIO_SERVICER_CMD_MIC_GAIN,     1, sizeof(uint8_t), CMD_READ_WRITE },
@@ -30,6 +34,8 @@ static control_cmd_info_t audio_servicer_resid_cmd_map[] = {
     { AUDIO_SERVICER_CMD_WAKE_TIMING,  AUDIO_SERVICER_WAKE_TIMING_BYTES, sizeof(uint8_t), CMD_READ_ONLY },
     { AUDIO_SERVICER_CMD_CH1_AGC,      1, sizeof(uint8_t), CMD_READ_WRITE },
     { AUDIO_SERVICER_CMD_AEC_MODE,     1, sizeof(uint8_t), CMD_READ_WRITE },
+    { AUDIO_SERVICER_CMD_SPEAKER_EQ,   SPEAKER_EQ_CONFIG_BYTES, sizeof(uint8_t), CMD_READ_WRITE },
+    { AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS, AUDIO_SERVICER_SPEAKER_EQ_STATUS_BYTES, sizeof(uint8_t), CMD_READ_ONLY },
 };
 
 //-----------------Servicer read write callback functions-----------------------//
@@ -119,6 +125,27 @@ static control_ret_t audio_servicer_read_cmd(control_resid_t resid, control_cmd_
     case AUDIO_SERVICER_CMD_AEC_MODE:
         payload_ptr[0] = (uint8_t) audio_ctrl_get_aec_mode();
         break;
+
+    case AUDIO_SERVICER_CMD_SPEAKER_EQ:
+        speaker_eq_get_config(payload_ptr);
+        break;
+
+    case AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS:
+    {
+        speaker_eq_status_t status;
+        speaker_eq_read_status(&status);
+        payload_ptr[0] = AUDIO_SERVICER_SPEAKER_EQ_STATUS_VERSION;
+        payload_ptr[1] = (uint8_t) status.state;
+        payload_ptr[2] = speaker_eq_result;
+        payload_ptr[3] = SPEAKER_EQ_MAX_FILTERS;
+        payload_ptr[4] = (uint8_t)(status.limiter_cdb & 0xFF);
+        payload_ptr[5] = (uint8_t)(status.limiter_cdb >> 8);
+        payload_ptr[6] = (uint8_t)(status.time_us & 0xFF);
+        payload_ptr[7] = (uint8_t)(status.time_us >> 8);
+        payload_ptr[8] = (uint8_t)(status.max_time_us & 0xFF);
+        payload_ptr[9] = (uint8_t)(status.max_time_us >> 8);
+        break;
+    }
 
     case AUDIO_SERVICER_CMD_WAKE_TIMING:
     {
@@ -232,6 +259,13 @@ static control_ret_t audio_servicer_write_cmd(control_resid_t resid, control_cmd
 
     case AUDIO_SERVICER_CMD_AEC_MODE:
         if (audio_ctrl_set_aec_mode(payload[0]) != 0) {
+            ret = SERVICER_WRONG_PAYLOAD;
+        }
+        break;
+
+    case AUDIO_SERVICER_CMD_SPEAKER_EQ:
+        speaker_eq_result = (uint8_t) speaker_eq_set_config(payload);
+        if (speaker_eq_result != SPEAKER_EQ_OK) {
             ret = SERVICER_WRONG_PAYLOAD;
         }
         break;
