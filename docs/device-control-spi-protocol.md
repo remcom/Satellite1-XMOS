@@ -411,7 +411,9 @@ Read responses start with the command status byte, like the other servicers:
   and the mic front end on the echo cancelled mics, so switching pairs or
   re-steering the beam never disturbs the AEC, and the DOA keeps working
   during playback (see `DOA`); what the `aec4` build did. `1` costs more
-  processing on the mic tile. A switch resets the AEC, so for the first
+  processing on the mic tile: simulated, the AEC stage takes ~10.0 ms of the
+  15 ms frame instead of ~6.3 ms (see [voice-simulation.md](voice-simulation.md)),
+  so check `STAGE_STATS_T1_AEC` in the stats servicer when using it. A switch resets the AEC, so for the first
   seconds after it the echo comes through until the filters converge again.
   Other values are rejected with `SERVICER_WRONG_PAYLOAD`.
 

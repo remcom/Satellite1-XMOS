@@ -15,8 +15,9 @@
 #
 # The XTC tools are taken from $XMOS_XTC_ROOT (also read from .env in the repo
 # root), falling back to /Applications/XMOS_XTC_15.3.1. xcore-opt is taken
-# from the Python venv in .venv, which is created from requirements.txt if it
-# does not exist.
+# from the Python venv in .venv. It is created from requirements.txt on the
+# Python version CI uses, recreated if it is broken or on another version, and
+# updated when requirements.txt changes (tools/ci/helper_functions.sh).
 
 set -euo pipefail
 
@@ -31,7 +32,7 @@ JOBS="$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)"
 
 help()
 {
-    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while getopts "b:cxd:j:h" option; do
@@ -82,14 +83,9 @@ fi
 # Python venv
 #**********************
 VENV_DIR="${REPO_ROOT}/.venv"
-if [[ ! -x "${VENV_DIR}/bin/python" ]]; then
-    echo "Creating Python virtual environment in ${VENV_DIR}..."
-    python3 -m venv "${VENV_DIR}"
-    "${VENV_DIR}/bin/python" -m pip install --upgrade pip
-    "${VENV_DIR}/bin/python" -m pip install -r "${REPO_ROOT}/requirements.txt"
-fi
 # shellcheck disable=SC1091
-source "${VENV_DIR}/bin/activate"
+source "${REPO_ROOT}/tools/ci/helper_functions.sh"
+setup_python_env "${REPO_ROOT}" "${VENV_DIR}"
 
 if ! command -v xcore-opt >/dev/null; then
     echo "ERROR: xcore-opt not found; run: ${VENV_DIR}/bin/pip install -r requirements.txt" >&2
