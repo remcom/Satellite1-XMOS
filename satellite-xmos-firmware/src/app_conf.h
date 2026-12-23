@@ -84,6 +84,9 @@
 #define appconfAUDIO_PIPELINE_FRAME_ADVANCE     MIC_ARRAY_CONFIG_SAMPLES_PER_FRAME
 #define appconfAUDIO_SPK_PIPELINE_FRAME_ADVANCE appconfAUDIO_SPK_PL_SR_FACTOR * appconfAUDIO_PIPELINE_FRAME_ADVANCE
 
+/* Audio queued for the DAC ahead of time, in 48 kHz samples (5 ms), see speaker_pipeline_prefill() */
+#define appconfSPK_PLAYOUT_RESERVE_FRAMES       240
+
 #ifndef appconfPIPELINE_BYPASS
 #define appconfPIPELINE_BYPASS 0
 #endif
