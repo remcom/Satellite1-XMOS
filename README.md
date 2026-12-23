@@ -71,6 +71,30 @@ audio HPF is off; it does not filter the streamed audio or change beam timing.
 The audio HPF remains enabled by default and resets its history when re-enabled.
 See [DOA detector energy](docs/doa-detector-energy.md) for validation and limitations.
 
+## Speaker equalizer
+
+An equalizer and limiter process everything the speaker and line-out play. They sit
+before the AEC reference, so the echo canceller sees what is really played. The host
+sets them through the audio servicer (resource `230`):
+
+- `AUDIO_SERVICER_CMD_SPEAKER_EQ` (`14`): the whole configuration in one 60-byte
+  message. It holds up to 8 filters (peak, low shelf, high shelf, high-pass, low-pass),
+  a preamp and the limiter ceiling. Changes crossfade over 5 ms.
+- `AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS` (`15`): the state, the result of the last
+  write, how much the limiter worked and the processing time.
+
+The equalizer is off after boot, and the audio is then bit exact. The configuration is
+not saved, so the host has to write it again after a reset. Filters that boost more
+than 18 dB together are rejected, and the previous configuration keeps playing. If
+processing takes over 8 ms for three frames in a row, the equalizer switches itself
+off until the next write.
+
+Playback has a fixed 6 ms of extra latency, also with the equalizer off: 1 ms limiter
+look-ahead and a 5 ms DAC reserve. A host that syncs playback with other speakers
+should start it 6 ms earlier (Sendspin: `fixed_delay`).
+
+The byte layouts are in [docs/device-control-spi-protocol.md](docs/device-control-spi-protocol.md).
+
 ## Firmware Files
 
 **variant_name.factory.bin**
