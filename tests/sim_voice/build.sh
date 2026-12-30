@@ -61,7 +61,7 @@ done
 for f in "$VOICE"/src/aec/*.c "$VOICE"/src/ic/*.c "$VOICE"/src/ns/*.c "$VOICE"/src/agc/*.c "$OUT/aec_conf/aec_task_distribution.c"; do
   compile "$f" "-w"
 done
-for f in doa mic_frontend beamformer vnr_hold echo_gate wake_agc; do
+for f in doa mic_frontend beamformer vnr_hold dir_hold echo_gate wake_agc; do
   compile "$FW/src/audio/$f.c" "-Wall -Wextra -Werror"
 done
 for f in sim_room sim_sdbeam sim_doa_exp sim_pipeline sim_main; do

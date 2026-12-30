@@ -46,7 +46,7 @@ the report (leaving out the ~300 ms the report takes) and
 steers the beams (or, in `MIC_MODE_AUTO_PAIR`, picks the pair facing it) at once,
 and does not re-steer until the conversation ends. With the steering policy
 (`AUDIO_SERVICER_CMD_STEER_POLICY`) set to wake words only, other speech never moves
-the beams: a TV stays in the blocking beam, where the IC cancels it.
+the beams: a TV stays in the blocking beam, the noise reference of the IC.
 
 The right output channel is for a wake word engine. It carries AEC+IC+NS by default,
 or AEC+IC or AEC only (`AUDIO_SERVICER_CMD_CH1_TAP`), levelled by an AGC of its own
@@ -54,7 +54,10 @@ rather than the left channel's. `AUDIO_SERVICER_CMD_CH1_AGC` `0` turns that AGC 
 and leaves a fixed gain. The IC
 stops adapting within a frame or two of speech onset
 (`AUDIO_SERVICER_CMD_IC_FAST_HOLD`), so it does not learn to cancel the start of a
-wake word when its noise reference also hears the talker. A 100 Hz high-pass
+wake word when its noise reference also hears the talker. A TV is speech as well, so
+the IC does not learn to cancel it either, unless `AUDIO_SERVICER_CMD_IC_DIR_HOLD`
+is `1` (default `0`): in beam mode the IC then also adapts on speech from outside the
+beam, once a wake word has steered it. A 100 Hz high-pass
 (`AUDIO_SERVICER_CMD_HPF`) removes rumble below the speech band before the AEC.
 
 The mic gain (default 20 dB, range 0..30 dB) is applied after the AEC, so loud echo is

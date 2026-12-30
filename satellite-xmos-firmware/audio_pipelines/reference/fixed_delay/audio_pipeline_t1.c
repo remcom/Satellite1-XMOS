@@ -190,6 +190,9 @@ static void frontend(frame_data_t *frame_data, int doa_skip)
         mic_frontend_get_wake_timing(&mic_frontend_state, &newest_age, &window_results);
         audio_ctrl_publish_wake_timing(wake_count, newest_age, window_results, located);
     }
+    if (audio_ctrl_get_ic_dir_hold() && mic_frontend_beam_at_wake_word(&mic_frontend_state, mode)) {
+        frame_data->t0_ctrl |= AUDIO_CTRL_T0_IC_DIR_HOLD_BIT;
+    }
     mic_frontend_process(&mic_frontend_state,
                          mode,
                          &t1->mics[0][0],

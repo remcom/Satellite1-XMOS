@@ -29,3 +29,6 @@
 [submodule "modules/lib_xcore_math"]
 	path = modules/lib_xcore_math
 	url = git@github.com:xmos/lib_xcore_math.git
+[submodule "modules/lib_mic_array"]
+	path = modules/lib_mic_array
+	url = git@github.com:xmos/lib_mic_array.git

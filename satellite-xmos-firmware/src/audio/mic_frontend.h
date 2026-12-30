@@ -189,6 +189,13 @@ void mic_frontend_set_steering(mic_frontend_state_t *state,
 int mic_frontend_wake_word(mic_frontend_state_t *state, mic_mode_t mode);
 
 /**
+ * Whether the beam points at whoever said the last located wake word, and only
+ * wake words can move it: then the target beam holds the talker, and speech
+ * from elsewhere is an interferer (audio/dir_hold.h).
+ */
+int mic_frontend_beam_at_wake_word(const mic_frontend_state_t *state, mic_mode_t mode);
+
+/**
  * At the last mic_frontend_wake_word(): how many frames before it the newest
  * DOA result was produced (MIC_FRONTEND_NO_WAKE_AGE if there was none), and
  * how many DOA results were in the wake word window. In a quiet room the

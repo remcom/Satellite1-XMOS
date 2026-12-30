@@ -21,6 +21,7 @@ enum e_audio_servicer_cmds
   AUDIO_SERVICER_CMD_AEC_MODE,      // read/write, 1 byte: aec_mode_t (0 = mic front end, then AEC on 2 channels; 1 = AEC on all 4 mics, then front end)
   AUDIO_SERVICER_CMD_SPEAKER_EQ,    // read/write, SPEAKER_EQ_CONFIG_BYTES: speaker equalizer, see audio/speaker_eq.h
   AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS, // read, 10 bytes: speaker equalizer state, limiting and processing time, see docs/device-control-spi-protocol.md
+  AUDIO_SERVICER_CMD_IC_DIR_HOLD,   // read/write, 1 byte: 1 = in beam mode the IC also adapts on speech from outside the beam (a TV), 0 = off (default)
 
   NUM_AUDIO_SERVICER_CMDS
 };

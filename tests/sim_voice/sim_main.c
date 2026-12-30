@@ -107,7 +107,7 @@ static void render(const room_t *room, const float pos[3], const asig_t *src, as
 
 /* ---------------------------------------------------------------- scene */
 
-#define MAX_UTT 16
+#define MAX_UTT 40
 
 typedef struct {
     float start_s;
@@ -1163,27 +1163,30 @@ typedef struct {
     int vnr_gate;
     int idle_select;
     int mismatch;
+    int dir_hold;
 } proto_cfg_t;
 
 static const proto_cfg_t proto_cfgs[] = {
-    { "pair_ew",      MIC_MODE_PAIR_EW, 0, 0.0f,   0, 0, 0 },
-    { "ds",           MIC_MODE_BEAM,    0, 0.0f,   0, 0, 0 },
-    { "sd10",         MIC_MODE_BEAM,    1, -10.0f, 0, 0, 0 },
-    { "sd6",          MIC_MODE_BEAM,    1, -6.0f,  0, 0, 0 },
-    { "sd3",          MIC_MODE_BEAM,    1, -3.0f,  0, 0, 0 },
-    { "sd6_gate",     MIC_MODE_BEAM,    1, -6.0f,  1, 0, 0 },
-    { "ds_sel",       MIC_MODE_BEAM,    0, 0.0f,   0, 1, 0 },
-    { "sd6_sel",      MIC_MODE_BEAM,    1, -6.0f,  0, 1, 0 },
-    { "sd6_sel_gate", MIC_MODE_BEAM,    1, -6.0f,  1, 1, 0 },
-    { "ds_selwake",   MIC_MODE_BEAM,    0, 0.0f,   0, 2, 0 },
-    { "sd6_selwake",  MIC_MODE_BEAM,    1, -6.0f,  0, 2, 0 },
-    { "sd10_selwake", MIC_MODE_BEAM,    1, -10.0f, 0, 2, 0 },
-    { "pair_ew_mm",   MIC_MODE_PAIR_EW, 0, 0.0f,   0, 0, 1 },
-    { "ds_mm",        MIC_MODE_BEAM,    0, 0.0f,   0, 0, 1 },
-    { "sd10_mm",      MIC_MODE_BEAM,    1, -10.0f, 0, 0, 1 },
-    { "sd6_mm",       MIC_MODE_BEAM,    1, -6.0f,  0, 0, 1 },
-    { "sd6_sel_mm",   MIC_MODE_BEAM,    1, -6.0f,  0, 1, 1 },
-    { "sd6_selwake_mm", MIC_MODE_BEAM,  1, -6.0f,  0, 2, 1 },
+    { "pair_ew",      MIC_MODE_PAIR_EW, 0, 0.0f,   0, 0, 0, 0 },
+    { "ds",           MIC_MODE_BEAM,    0, 0.0f,   0, 0, 0, 0 },
+    { "ds_dir",       MIC_MODE_BEAM,    0, 0.0f,   0, 0, 0, 1 },
+    { "sd10",         MIC_MODE_BEAM,    1, -10.0f, 0, 0, 0, 0 },
+    { "sd6",          MIC_MODE_BEAM,    1, -6.0f,  0, 0, 0, 0 },
+    { "sd3",          MIC_MODE_BEAM,    1, -3.0f,  0, 0, 0, 0 },
+    { "sd6_gate",     MIC_MODE_BEAM,    1, -6.0f,  1, 0, 0, 0 },
+    { "ds_sel",       MIC_MODE_BEAM,    0, 0.0f,   0, 1, 0, 0 },
+    { "sd6_sel",      MIC_MODE_BEAM,    1, -6.0f,  0, 1, 0, 0 },
+    { "sd6_sel_gate", MIC_MODE_BEAM,    1, -6.0f,  1, 1, 0, 0 },
+    { "ds_selwake",   MIC_MODE_BEAM,    0, 0.0f,   0, 2, 0, 0 },
+    { "sd6_selwake",  MIC_MODE_BEAM,    1, -6.0f,  0, 2, 0, 0 },
+    { "sd10_selwake", MIC_MODE_BEAM,    1, -10.0f, 0, 2, 0, 0 },
+    { "pair_ew_mm",   MIC_MODE_PAIR_EW, 0, 0.0f,   0, 0, 1, 0 },
+    { "ds_mm",        MIC_MODE_BEAM,    0, 0.0f,   0, 0, 1, 0 },
+    { "ds_dir_mm",    MIC_MODE_BEAM,    0, 0.0f,   0, 0, 1, 1 },
+    { "sd10_mm",      MIC_MODE_BEAM,    1, -10.0f, 0, 0, 1, 0 },
+    { "sd6_mm",       MIC_MODE_BEAM,    1, -6.0f,  0, 0, 1, 0 },
+    { "sd6_sel_mm",   MIC_MODE_BEAM,    1, -6.0f,  0, 1, 1, 0 },
+    { "sd6_selwake_mm", MIC_MODE_BEAM,  1, -6.0f,  0, 2, 1, 0 },
 };
 #define PROTO_CFGS ((int)(sizeof(proto_cfgs) / sizeof(proto_cfgs[0])))
 
@@ -1222,6 +1225,7 @@ static void run_proto_scene(const char *name, const scene_t *sc)
         c.doa_vnr_gate = pc->vnr_gate;
         c.idle_select = pc->idle_select;
         c.mic_mismatch = pc->mismatch;
+        c.ic_dir_hold = pc->dir_hold;
         run_pair_t p = run_pair(&r, &c);
         double wk;
         double cm;
@@ -1247,6 +1251,19 @@ static void run_proto_scene(const char *name, const scene_t *sc)
     free_rendered(&r);
 }
 
+/*
+ * SIM_SCENE_SET=1 or 2: the same scenes with other seeds, the talker turned by
+ * 35 degrees and the TV by 80 degrees per set, for more angles.
+ */
+static void apply_scene_set(scene_t *sc)
+{
+    const char *e = getenv("SIM_SCENE_SET");
+    const int set = e ? atoi(e) : 0;
+    sc->seed += 100 * set;
+    sc->talker_az = fmodf(sc->talker_az + 35.0f * (float)set, 360.0f);
+    sc->tv_az = fmodf(sc->tv_az + 80.0f * (float)set, 360.0f);
+}
+
 /* Talker and TV (speech), as mic_mode: the interferer is a voice */
 static void scenario_beam_tv(void)
 {
@@ -1260,6 +1277,7 @@ static void scenario_beam_tv(void)
         sc.tv_az = tv_az[k];
         sc.tv_db = -54.0f;
         add_requests(&sc, 4.0f);
+        apply_scene_set(&sc);
         run_proto_scene("beam_tv", &sc);
     }
 }
@@ -1277,7 +1295,68 @@ static void scenario_beam_noise(void)
         sc.fan_az = fan_az[k];
         sc.fan_db = -58.0f;
         add_requests(&sc, 4.0f);
+        apply_scene_set(&sc);
         run_proto_scene("beam_noise", &sc);
+    }
+}
+
+/*
+ * Talker in a quiet room, no interferer: the wake words before the beam points
+ * at the talker reach the blocking beam, and the IC must not learn from them.
+ */
+static void scenario_beam_quiet(void)
+{
+    static const float talker_az[] = { 60.0f, 150.0f, 300.0f };
+    for (int k = 0; k < 3; k++) {
+        scene_t sc = base_scene("beam_quiet", 32.0f);
+        sc.seed = 30 + k;
+        sc.talker_az = talker_az[k];
+        add_requests(&sc, 4.0f);
+        apply_scene_set(&sc);
+        run_proto_scene("beam_quiet", &sc);
+    }
+}
+
+/*
+ * The same quiet room, but the talker chats for ~17 s before the first wake
+ * word, away from where the beam points: to the IC hold that looks like a TV.
+ */
+static void scenario_beam_chat(void)
+{
+    static const float talker_az[] = { 60.0f, 150.0f, 300.0f };
+    static const int chat_wav[] = { 3, 4, 5, 6, 7, 8, 10 };
+    for (int k = 0; k < 3; k++) {
+        scene_t sc = base_scene("beam_chat", 50.0f);
+        sc.seed = 40 + k;
+        sc.talker_az = talker_az[k];
+        add_requests(&sc, 22.0f);
+        for (int i = 0; i < 19; i++) {
+            /* after the requests in the list, which request_snr() counts on */
+            sc.utt[sc.n_utt++] = (utt_t){ 3.0f + 0.9f * (float)i, chat_wav[i % 7], 0 };
+        }
+        apply_scene_set(&sc);
+        run_proto_scene("beam_chat", &sc);
+    }
+}
+
+/* A TV and a fan at once: steady noise under a talking interferer */
+static void scenario_beam_tv_fan(void)
+{
+    static const float talker_az[] = { 60.0f, 150.0f, 300.0f };
+    static const float tv_az[] = { 220.0f, 330.0f, 120.0f };
+    static const float fan_az[] = { 320.0f, 30.0f, 200.0f };
+    for (int k = 0; k < 3; k++) {
+        scene_t sc = base_scene("beam_tv_fan", 32.0f);
+        sc.seed = 50 + k;
+        sc.talker_az = talker_az[k];
+        sc.tv = 1;
+        sc.tv_az = tv_az[k];
+        sc.tv_db = -54.0f;
+        sc.fan_az = fan_az[k];
+        sc.fan_db = -58.0f;
+        add_requests(&sc, 4.0f);
+        apply_scene_set(&sc);
+        run_proto_scene("beam_tv_fan", &sc);
     }
 }
 
@@ -1616,6 +1695,9 @@ int main(int argc, char **argv)
     if (!strcmp(s, "beam_pattern")) scenario_beam_pattern();
     if (!strcmp(s, "beam_tv")) scenario_beam_tv();
     if (!strcmp(s, "beam_noise")) scenario_beam_noise();
+    if (!strcmp(s, "beam_quiet")) scenario_beam_quiet();
+    if (!strcmp(s, "beam_chat")) scenario_beam_chat();
+    if (!strcmp(s, "beam_tv_fan")) scenario_beam_tv_fan();
     if (!strcmp(s, "wake_trace")) scenario_wake_trace();
     if (!strcmp(s, "doa_reverb")) scenario_doa_reverb();
     if (!strcmp(s, "level_sweep")) scenario_level_sweep();

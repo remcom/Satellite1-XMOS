@@ -17,6 +17,7 @@
 #include "audio/echo_gate.h"
 #include "audio/mic_frontend.h"
 #include "audio/mic_hpf.h"
+#include "audio/dir_hold.h"
 #include "audio/vnr_hold.h"
 #include "audio/wake_agc.h"
 
@@ -40,6 +41,8 @@ static mic_frontend_state_t fe;
 static mic_hpf_t hpf_lo;
 static mic_hpf_t hpf_hi;
 static vnr_hold_t vnr_hold;
+static dir_hold_t dir_hold;
+static int dir_hold_on;
 static wake_agc_t wake_agc;
 static echo_gate_t gate;
 static float vnr_ema;
@@ -184,6 +187,7 @@ void sim_pipeline_init(const sim_cfg_t *c)
     mic_hpf_init(&hpf_hi);
     vnr_ema = IC_INIT_INPUT_VNR_PRED;
     vnr_hold_init(&vnr_hold, vnr_ema);
+    dir_hold_on = 0;
     echo_gate_init(&gate);
     steer_seen = UINT32_MAX;
     sdb_init(&sdb, cfg.sd_wng_db, MIC_FRONTEND_BEAM_INITIAL_DEG);
@@ -328,6 +332,10 @@ void sim_pipeline_frame(const int32_t raw_in[4][SIM_FRAME],
     if (cfg.ch1_tap == 2) {
         memcpy(out->ch1, samples[0], sizeof(out->ch1));
     }
+    /* stage_vnr_and_ic(): the beams before the IC, as audio_pipeline_t0.c */
+    const int dir_hold_enabled = cfg.ic_dir_hold && mic_frontend_beam_at_wake_word(&fe, cfg.mode);
+    const float target_energy = dir_hold_energy(samples[0], SIM_FRAME);
+    const float block_energy = dir_hold_energy(samples[1], SIM_FRAME);
     ic_filter(&ic, samples[0], samples[1], samples[0]);
     vnr_ema = IC_VNR_ALPHA * vnr_ema + (1.0f - IC_VNR_ALPHA) * vnr;
     const float hold = vnr_hold_update(&vnr_hold, vnr);
@@ -335,6 +343,15 @@ void sim_pipeline_frame(const int32_t raw_in[4][SIM_FRAME],
     if (cfg.ic_fast_hold) {
         adapt = vnr_hold_adapt_vnr(hold, vnr_ema, (float)IC_INIT_INPUT_VNR_THRESHOLD_HIGH);
     }
+    if (dir_hold_enabled) {
+        if (!dir_hold_on) {
+            dir_hold_init(&dir_hold);
+        }
+        if (dir_hold_update(&dir_hold, target_energy, block_energy, adapt >= (float)IC_INIT_INPUT_VNR_THRESHOLD)) {
+            adapt = DIR_HOLD_ADAPT_VNR;
+        }
+    }
+    dir_hold_on = dir_hold_enabled;
     /* ic_adapt() reads the VNR from the state, as audio_pipeline_t0.c sets it */
     ic.vnr_pred_state.input_vnr_pred = f32_to_float_s32(adapt);
     ic_adapt(&ic);

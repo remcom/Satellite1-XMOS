@@ -44,6 +44,7 @@ follow.
 - **Wake word detection.** No microWakeWord model runs here. The SNR on
   channel 1 is a proxy; it says nothing about how the model reacts to NS
   artefacts, so the `CH1_TAP` choice is left to tests on hardware.
+- **The microphone path**: the PDM decimation filters of lib_mic_array.
 - **VNR**: the IC is driven by an oracle (the frame's true speech-to-noise
   ratio through a sigmoid, two frames late), not by the VNR model.
 - **AGC**, the 48 kHz resamplers, I2S and SPI.
@@ -75,7 +76,8 @@ main results.
 | `AUDIO_SERVICER_CMD_REF_MIX`: reference mixed like the speaker plays | Speaker on the left channel: ERLE 7-10 dB -> 27-30 dB | Adopted; the host must set it to match the TAS2780 channel |
 | aec4: DOA after the AEC, echo gate instead of the playback gate | Wake words over music located: beam on the talker for 19 of 24 wake words instead of 0; no steering at the speaker with music alone; command SNR on ch1 mean +0.6 dB (-2.1..+2.5), wake words -0.2 dB | Adopted. CPU: see [AEC stage time](#aec-stage-time) |
 | Clear the IC filter on every re-steer | -0.6..+2.2 dB without music (table below); -0.3..-2.7 dB in all 8 music scenes of `doa_playback` (run once with it on) | Not adopted |
-| BEAM as the default mic mode | -0.6..+0.5 dB against PAIR_EW: a 7.1 cm ring has little directivity in the speech band | Not adopted |
+| IC hold by direction (BEAM) | +1.8 dB on wake words over a TV, no change elsewhere, see [IC hold by direction](#ic-hold-by-direction-ic_dir_hold) | Adopted as an option, off by default |
+| BEAM as the default mic mode | November 2026: -0.6..+0.5 dB against PAIR_EW. Since the DOA locates wake words past a TV or fan: +0.7..+0.9 dB with a TV, +5.4..+5.8 dB with a fan, see [BEAM against PAIR_EW](#beam-against-pair_ew-december-2026) | Reopened: worth making the default once confirmed on hardware |
 | Soft limiter and XMOS gain on ch1 | Fewer full scale samples, same distortion against the unclipped signal; +4.9 KB RAM on tile 0 | Not adopted |
 | aec4 to avoid AEC re-convergence after a 2-mic re-steer | No ERLE difference after a re-steer (centred speaker) | No change needed; to check on hardware |
 
@@ -99,6 +101,19 @@ So mode `1` fits unless more than ~7 of the 8 threads are busy on average while
 the stage runs. The bench has no interrupts, task switches or re-steering
 crossfade. On a device, read `STAGE_STATS_T1_AEC` with the stats servicer: the
 maximum should stay well below 15000 us in mode `1`, with music playing.
+
+## lib_mic_array 7.2.0: handing over a frame
+
+xsim, 8 busy threads, PDM words fed at 3.072 MHz x 8 mics, 4 mics out, 240
+samples a frame. Since 6.0.0 the PDM interrupt waits one block (62.5 us) for
+the mic array thread instead of two.
+
+| frame transfer | dropped PDM blocks |
+|---|---|
+| lib_mic_array's own (every sample through the channel) | 1 per frame |
+| pointer to a double buffer (`mic_array_vanilla.cpp`) | 0 |
+
+Each of the four mic inputs was checked to reach its own channel (N, S, E, W).
 
 ## Build sizes (XTC 15.3.1, tile 1 / tile 0 bytes)
 
@@ -137,6 +152,92 @@ scene and needs checking on hardware, as does all of this.
 | fixed_delay | 424,668 / 407,588 | 397,676 / 368,052 |
 | bypass | 382,876 / 384,252 | 355,372 / 334,700 |
 | aec4 | 424,668 / 508,340 | 397,676 / 421,996 |
+
+## BEAM against PAIR_EW, December 2026
+
+Run on 2026-12-30 with the firmware's DOA and wake rule as adopted
+[below](#why-the-wake-word-steering-picks-the-interferer) and lib_voice 2.0.0.
+Nine scenes per kind of noise: the three of `beam_tv` and `beam_noise`, and
+those three again with the talker turned by 35 and 70 degrees, the TV by 80
+and 160 degrees (the fan stays), and other seeds (`SIM_SCENE_SET=1`, `2`). ch1 SNR in dB, mean of the
+nine:
+
+| noise | what | PAIR_EW (default) | BEAM | BEAM better in | worst scene |
+|---|---|---|---|---|---|
+| TV | first wake word | 3.0 | 3.1 | 5 of 9 | -0.9 |
+| TV | later wake words | 3.5 | **4.4** | 8 of 9 | -0.1 |
+| TV | commands | 3.7 | **4.5** | 8 of 9 | 0.0 |
+| noise + fan | first wake word | 6.1 | **10.7** | 9 of 9 | +2.2 |
+| noise + fan | later wake words | 6.5 | **12.2** | 9 of 9 | +2.4 |
+| noise + fan | commands | 6.7 | **12.1** | 9 of 9 | +2.4 |
+
+The decision against BEAM as the default was made before the DOA changes and
+no longer holds in the simulator. Not covered: the device housing, moving
+talkers and the real VNR. During playback `AEC_MODE` 0 pauses the DOA, so a
+wake word over music only steers the beam in `AEC_MODE` 1.
+
+### Interference canceller length
+
+`IC_FILTER_PHASES` (15 ms each, 10 by default) in BEAM, mean of the three
+scenes of each scenario, ch1 SNR in dB, wake words / commands:
+
+| phases | `beam_tv` | `beam_noise` |
+|---|---|---|
+| 4 | 4.2 / 4.5 | 11.5 / 11.6 |
+| 6 | 4.2 / 4.5 | 11.8 / 11.9 |
+| **10** | 4.2 / 4.5 | 12.0 / 11.9 |
+| 15 | 4.2 / 4.5 | 12.0 / 11.7 |
+
+No reason to change it. The TV column does not move because the IC hardly
+adapts there: it stops adapting while the VNR is above 0.5, and a TV that
+talks counts as speech (the oracle VNR here counts it so by design). Against
+a TV, BEAM is therefore little more than its delay-and-sum beam.
+
+### IC hold by direction (`IC_DIR_HOLD`)
+
+In the firmware, off by default (`AUDIO_SERVICER_CMD_IC_DIR_HOLD`), code in
+`audio/dir_hold.c`. In BEAM the blocking beam cancels the talker and passes
+the TV, so the ratio of the target beam's energy to the blocking beam's tells
+them apart where the VNR cannot. The IC adapts despite a high VNR when
+
+- the beam points at the last located wake word and only wake words move it,
+- the target beam is less than 4 dB above the blocking beam, both without
+  their steady noise, and the blocking beam is at least twice its noise,
+- and that held for at least half of the last ~3 s of speech.
+
+Nine scenes each, ch1 SNR in dB, mean without / with the direction hold:
+
+| scenario | first wake word | later wake words | commands |
+|---|---|---|---|
+| `beam_tv`: TV | 3.1 / 3.1 | 4.4 / **6.2** | 4.5 / 4.7 |
+| `beam_noise`: noise + fan | 10.7 / 10.7 | 12.2 / 12.2 | 12.1 / 12.1 |
+| `beam_tv_fan`: TV + fan | 2.9 / 2.9 | 4.1 / 4.1 | 4.2 / 4.2 |
+| `beam_quiet`: quiet room | 22.2 / 22.2 | 24.3 / 24.3 | 24.6 / 24.6 |
+| `beam_chat`: talker chats before the first wake word | 22.8 / 22.8 | 23.9 / 23.9 | 24.2 / 24.2 |
+
+Over a TV all 9 scenes gain on wake words (at least 0.2 dB) and 7 of 9 on
+commands (worst -0.8 dB). With mismatched mics (`ds_mm`,
+`ds_dir_mm`) wake words gain 1.6 dB (9 of 9) and commands lose 0.1 dB. No other scenario changes by more than 0.1 dB.
+
+What each condition is for:
+
+- Without taking out the steady noise, an earlier prototype lost 3 dB in
+  `beam_noise`: the fan lifts the blocking beam while the talker speaks, and
+  the IC learned to cancel the talker.
+- Without the wake word condition, one `beam_chat` scene lost 8.8 dB on the
+  first wake word: the talker chatted outside the beam and was taken for a TV.
+  The same can still happen after a wake word, to someone who talks for
+  seconds from another place and then says the wake word there.
+- A TV with a fan gains nothing: the TV rarely stands out of the noise enough.
+  Lowering the factor of two to 1.3, or the share as well, made some scenes
+  up to 1.0 dB worse.
+
+It takes 69 us of the 15 ms frame on tile 0 (xsim, idle tile). Off by default
+because the VNR here is an oracle and the mics have no housing around them:
+listen to it on a device first.
+
+Reproduce with `SIM_PROTO_CFG=ds` and `ds_dir`, for the nine scenes with
+`SIM_SCENE_SET=0`, `1` and `2`.
 
 ## Prototype: superdirective beam and speech-aware steering
 
@@ -340,14 +441,16 @@ Music only, nobody talking (post-AEC DOA, steering on any speech):
 
 ### Mic mode: talker with a TV, ch1 SNR
 
+Re-run on 2026-12-30, after the DOA changes.
+
 | build | talker az | TV az | wake PAIR_EW | wake AUTO_PAIR | wake BEAM | cmd PAIR_EW | cmd AUTO_PAIR | cmd BEAM |
 |---|---|---|---|---|---|---|---|---|
-| normal | 60 | 220 | 3.5 | 3.1 | 3.2 | 4.0 | 3.5 | 3.4 |
-| aec4 | 60 | 220 | 3.5 | 3.1 | 3.2 | 4.0 | 3.5 | 3.4 |
-| normal | 150 | 330 | 2.6 | 3.0 | 2.7 | 3.1 | 3.5 | 2.9 |
-| aec4 | 150 | 330 | 2.6 | 3.0 | 2.7 | 3.1 | 3.5 | 2.9 |
-| normal | 300 | 120 | 3.8 | 3.8 | 4.3 | 4.1 | 4.1 | 4.1 |
-| aec4 | 300 | 120 | 3.8 | 3.8 | 4.3 | 4.1 | 4.1 | 4.1 |
+| normal | 60 | 220 | 3.5 | 3.4 | 3.6 | 4.0 | 3.8 | 4.0 |
+| aec4 | 60 | 220 | 3.5 | 3.4 | 3.6 | 4.0 | 3.8 | 4.0 |
+| normal | 150 | 330 | 2.6 | 2.2 | 3.6 | 3.1 | 2.9 | 4.1 |
+| aec4 | 150 | 330 | 2.6 | 2.2 | 3.6 | 3.1 | 2.9 | 4.1 |
+| normal | 300 | 120 | 3.7 | 4.2 | 5.3 | 4.1 | 4.2 | 5.3 |
+| aec4 | 300 | 120 | 3.7 | 4.2 | 5.3 | 4.1 | 4.2 | 5.3 |
 
 
 ### Experiment: clear the IC filter on every re-steer (not adopted)
