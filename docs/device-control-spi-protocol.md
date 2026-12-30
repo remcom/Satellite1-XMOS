@@ -331,6 +331,7 @@ Commands:
 | `AUDIO_SERVICER_CMD_AEC_MODE` | `13` | Read/write | 1 byte | 2 bytes |
 | `AUDIO_SERVICER_CMD_SPEAKER_EQ` | `14` | Read/write | 60 bytes | 61 bytes |
 | `AUDIO_SERVICER_CMD_SPEAKER_EQ_STATUS` | `15` | Read | 10 bytes | 11 bytes |
+| `AUDIO_SERVICER_CMD_IC_DIR_HOLD` | `16` | Read/write | 1 byte | 2 bytes |
 
 Read responses start with the command status byte, like the other servicers:
 `[23, status, data...]` on the wire.
@@ -380,6 +381,11 @@ Read responses start with the command status byte, like the other servicers:
   the talker when the noise reference also hears them (mic pairs, or a beam
   pointing elsewhere). The filter leakage during speech keeps the lib_voice
   timing either way.
+- `IC_DIR_HOLD`: `1` lets the interference canceller also adapt on speech from
+  outside the beam, such as a TV, which it otherwise never does because a TV
+  is speech too. Only has an effect in mic mode `4` with `STEER_POLICY` `1`,
+  once a wake word was located. `0` (default) turns it off. Other values are
+  rejected with `SERVICER_WRONG_PAYLOAD`.
 - `HPF`: `1` (default) high-passes the four raw mics at 100 Hz before the
   mic front end and the AEC, `0` turns it off. Re-enabling
   clears the audio filter history. This setting controls the audio path; the DOA
@@ -761,6 +767,8 @@ writes `AEC_MODE` `1`.
   `AUDIO_SERVICER_CMD_IC_FAST_HOLD` (`6`), `AUDIO_SERVICER_CMD_HPF` (`7`),
   `AUDIO_SERVICER_CMD_STEER_POLICY` (`8`) and `AUDIO_SERVICER_CMD_WAKE_EVENT`
   (`9`).
+- Added the additive audio servicer command `AUDIO_SERVICER_CMD_IC_DIR_HOLD`
+  (`16`).
 
 ### `0x10`
 

@@ -404,6 +404,14 @@ int mic_frontend_wake_word(mic_frontend_state_t *state, mic_mode_t mode)
     return 1;
 }
 
+int mic_frontend_beam_at_wake_word(const mic_frontend_state_t *state, mic_mode_t mode)
+{
+    return mode == MIC_MODE_BEAM &&
+           state->steer_policy == STEER_POLICY_WAKE_WORD &&
+           state->wake_azimuth_deg != MIC_FRONTEND_NO_BEAM &&
+           angle_between(state->wake_azimuth_deg, state->beam.azimuth_deg) <= MIC_FRONTEND_BEAM_HOLD_DEG;
+}
+
 static void pair_for_mode(const mic_frontend_state_t *state, mic_mode_t mode,
                           uint8_t *ch0, uint8_t *ch1)
 {

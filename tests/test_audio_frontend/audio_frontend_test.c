@@ -9,6 +9,7 @@
 
 #include "audio/audio_ctrl.h"
 #include "audio/beamformer.h"
+#include "audio/dir_hold.h"
 #include "audio/doa.h"
 #include "audio/echo_gate.h"
 #include "audio/mic_frontend.h"
@@ -1235,6 +1236,69 @@ static void test_vnr_hold(void)
     CHECK(vnr_hold_adapt_vnr(0.6f, 0.1f, 0.75f) == 0.6f, "clamped below the threshold");
 }
 
+/* Feeds frames with the given energies; returns on how many the IC may adapt */
+static int feed_dir_hold(dir_hold_t *hold, float target, float block, int speech, int frames)
+{
+    int adapt = 0;
+    for (int i = 0; i < frames; i++) {
+        adapt += dir_hold_update(hold, target, block, speech);
+    }
+    return adapt;
+}
+
+static void test_dir_hold(void)
+{
+    /* full scale square wave at fs/2: every step is 2.0 */
+    int32_t x[240];
+    for (int i = 0; i < 240; i++) {
+        x[i] = (i & 1) ? INT32_MAX : -INT32_MAX;
+    }
+    CHECK(fabsf(dir_hold_energy(x, 240) - 4.0f * 239.0f / 240.0f) < 1e-4f, "energy %f", dir_hold_energy(x, 240));
+
+    dir_hold_t hold;
+    const float talker = 1e-4f;     /* target beam energy, 20 dB above the blocking beam */
+    const float tv = 1e-5f;         /* as loud in both beams */
+
+    /* the talker in the beam never lets the IC adapt, in a quiet room or with a fan as loud in both beams */
+    for (int fan = 0; fan < 2; fan++) {
+        const float noise = fan ? 2e-5f : 1e-9f;
+        dir_hold_init(&hold);
+        CHECK(feed_dir_hold(&hold, noise, noise, 0, 200) == 0, "adapts by direction without speech");
+        CHECK(feed_dir_hold(&hold, noise + talker, noise + 0.01f * talker, 1, 2000) == 0,
+              "adapts on the talker (fan %d)", fan);
+    }
+
+    /* a TV opens it, though not within the length of a wake word (~1 s) */
+    dir_hold_init(&hold);
+    feed_dir_hold(&hold, 1e-9f, 1e-9f, 0, 200);
+    CHECK(feed_dir_hold(&hold, tv, tv, 1, 67) == 0, "adapts on a short utterance from elsewhere");
+    feed_dir_hold(&hold, tv, tv, 1, 400);
+    CHECK(feed_dir_hold(&hold, tv, tv, 1, 10) == 10, "does not adapt on a TV");
+    /* ... and the talker over the TV closes it at once */
+    CHECK(feed_dir_hold(&hold, tv + talker, tv + 0.01f * talker, 1, 50) == 0, "adapts on the talker over the TV");
+    CHECK(feed_dir_hold(&hold, tv, tv, 1, 20) > 0, "does not adapt on the TV after the talker");
+    /* silence and digital zero are harmless */
+    CHECK(feed_dir_hold(&hold, 0.0f, 0.0f, 1, 10) == 0 && isfinite(hold.ratio_db), "ratio %f", hold.ratio_db);
+}
+
+static void test_beam_at_wake_word(void)
+{
+    mic_frontend_state_t st;
+    mic_frontend_init(&st);
+    mic_frontend_set_steering(&st, STEER_POLICY_WAKE_WORD, 0);
+    feed_beam_doa(&st, 0, 1);
+    CHECK(!mic_frontend_beam_at_wake_word(&st, MIC_MODE_BEAM), "at a wake word before the first one");
+    feed_beam_doa(&st, 120, 10);
+    CHECK(wake_word(&st, MIC_MODE_BEAM), "the wake word was not located");
+    CHECK(mic_frontend_beam_at_wake_word(&st, MIC_MODE_BEAM), "not at the wake word");
+    CHECK(!mic_frontend_beam_at_wake_word(&st, MIC_MODE_PAIR_EW), "at a wake word outside BEAM");
+    /* a policy that lets a TV move the beam, or leaves it where it was */
+    mic_frontend_set_steering(&st, STEER_POLICY_FOLLOW_SPEECH, 0);
+    CHECK(!mic_frontend_beam_at_wake_word(&st, MIC_MODE_BEAM), "at a wake word while following speech");
+    mic_frontend_set_steering(&st, STEER_POLICY_FIXED, 0);
+    CHECK(!mic_frontend_beam_at_wake_word(&st, MIC_MODE_BEAM), "at a wake word with a fixed beam");
+}
+
 static void test_audio_ctrl(void)
 {
     audio_ctrl_init(20, MIC_MODE_BEAM);
@@ -1244,6 +1308,10 @@ static void test_audio_ctrl(void)
 
     CHECK(audio_ctrl_set_ch1_tap(CH1_TAP_COUNT) != 0, "accepted an unknown tap");
     CHECK(audio_ctrl_set_ch1_tap(CH1_TAP_AEC) == 0, "rejected the AEC tap");
+    CHECK(audio_ctrl_get_ic_dir_hold() == 0, "direction hold default off");
+    audio_ctrl_set_ic_dir_hold(1);
+    CHECK(audio_ctrl_get_ic_dir_hold() == 1 && !AUDIO_CTRL_T0_IC_DIR_HOLD(audio_ctrl_get_t0_word()),
+          "the front end decides on the t0 bit");
     audio_ctrl_set_ic_fast_hold(0);
     uint32_t w = audio_ctrl_get_t0_word();
     CHECK(AUDIO_CTRL_T0_CH1_TAP(w) == CH1_TAP_AEC && !AUDIO_CTRL_T0_IC_FAST_HOLD(w), "t0 word %x", w);
@@ -1360,6 +1428,8 @@ int main(void)
     test_wake_word_auto_pair();
     test_hpf();
     test_vnr_hold();
+    test_dir_hold();
+    test_beam_at_wake_word();
     test_audio_ctrl();
     test_gain();
 

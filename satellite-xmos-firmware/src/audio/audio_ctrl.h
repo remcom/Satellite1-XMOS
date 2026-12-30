@@ -28,6 +28,9 @@ typedef enum {
 #define AUDIO_CTRL_T0_CH1_TAP(word)     ((ch1_tap_t)((word) & 0xFF))
 #define AUDIO_CTRL_T0_IC_FAST_HOLD(word) (((word) >> 8) & 1)
 #define AUDIO_CTRL_T0_CH1_AGC(word)     (((word) >> 9) & 1)
+/* Set by the mic front end, frame by frame: the direction hold is on and the beam points at a wake word */
+#define AUDIO_CTRL_T0_IC_DIR_HOLD_BIT   (1u << 10)
+#define AUDIO_CTRL_T0_IC_DIR_HOLD(word) (((word) >> 10) & 1)
 
 /* What the mono AEC reference is mixed from; must match what the speaker plays */
 typedef enum {
@@ -71,6 +74,10 @@ ch1_tap_t audio_ctrl_get_ch1_tap(void);
 /** Fast attack of the VNR that decides when the IC stops adapting (0 = lib_voice EMA only). */
 void audio_ctrl_set_ic_fast_hold(unsigned enable);
 unsigned audio_ctrl_get_ic_fast_hold(void);
+
+/** MIC_MODE_BEAM: let the IC adapt on speech from outside the beam (audio/dir_hold.h); off by default. */
+void audio_ctrl_set_ic_dir_hold(unsigned enable);
+unsigned audio_ctrl_get_ic_dir_hold(void);
 
 /** \return 0 on success, -1 for an unknown mix */
 int audio_ctrl_set_ref_mix(unsigned mix);

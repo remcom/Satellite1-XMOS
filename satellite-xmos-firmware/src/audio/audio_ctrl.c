@@ -13,6 +13,7 @@ static volatile uint32_t ch1_tap;
 /* Bit per ch1_tap_t this build's tile 0 pipeline can produce */
 static volatile uint32_t ch1_taps;
 static volatile uint32_t ic_fast_hold;
+static volatile uint32_t ic_dir_hold;
 static volatile uint32_t ch1_agc;
 static volatile uint32_t ref_mix;
 static volatile uint32_t hpf;
@@ -45,6 +46,7 @@ void audio_ctrl_init(unsigned gain_db, mic_mode_t mode)
     ch1_tap = CH1_TAP_NS;
     ch1_taps = (1u << CH1_TAP_COUNT) - 1;
     ic_fast_hold = 1;
+    ic_dir_hold = 0;
     ch1_agc = 1;
     ref_mix = REF_MIX_DOWNMIX;
     hpf = 1;
@@ -135,6 +137,16 @@ void audio_ctrl_set_ic_fast_hold(unsigned enable)
 unsigned audio_ctrl_get_ic_fast_hold(void)
 {
     return ic_fast_hold;
+}
+
+void audio_ctrl_set_ic_dir_hold(unsigned enable)
+{
+    ic_dir_hold = enable ? 1 : 0;
+}
+
+unsigned audio_ctrl_get_ic_dir_hold(void)
+{
+    return ic_dir_hold;
 }
 
 int audio_ctrl_set_ref_mix(unsigned mix)

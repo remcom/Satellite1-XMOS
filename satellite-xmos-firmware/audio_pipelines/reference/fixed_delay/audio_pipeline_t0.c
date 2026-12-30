@@ -28,6 +28,7 @@
 #include "audio_pipeline.h"
 #include "audio_pipeline_dsp.h"
 #include "audio/audio_ctrl.h"
+#include "audio/dir_hold.h"
 #include "audio/frame_pool.h"
 #include "audio/stage_stats.h"
 #include "audio/vnr_hold.h"
@@ -46,6 +47,10 @@ static wake_agc_t DWORD_ALIGNED wake_agc_state;
 static int wake_agc_on;
 #endif
 static vnr_hold_t vnr_hold;
+#if !appconfAUDIO_PIPELINE_SKIP_IC_AND_VNR
+static dir_hold_t dir_hold;
+static int dir_hold_on;
+#endif
 
 static frame_pool_t frame_pool;
 
@@ -133,6 +138,15 @@ static void stage_vnr_and_ic(frame_data_t *frame_data)
         memcpy(frame_data->aec_reference_audio_samples[1], frame_data->samples[0], appconfAUDIO_PIPELINE_FRAME_ADVANCE * sizeof(int32_t));
     }
 
+    /* Before the IC overwrites the target beam; the VNR that goes with it is known only after */
+    const int dir_hold_enabled = AUDIO_CTRL_T0_IC_DIR_HOLD(frame_data->t0_ctrl);
+    float target_energy = 0.0f;
+    float block_energy = 0.0f;
+    if (dir_hold_enabled) {
+        target_energy = dir_hold_energy(frame_data->samples[0], appconfAUDIO_PIPELINE_FRAME_ADVANCE);
+        block_energy = dir_hold_energy(frame_data->samples[1], appconfAUDIO_PIPELINE_FRAME_ADVANCE);
+    }
+
     /*
      * In place: ic_filter() is done with its y input once it has copied it into
      * the IC state, before it writes the output (checked bit exact on xcore).
@@ -160,6 +174,17 @@ static void stage_vnr_and_ic(frame_data_t *frame_data)
                                                       float_s32_to_f32(smoothed_vnr),
                                                       float_s32_to_f32(threshold_high)));
     }
+    if (dir_hold_enabled) {
+        if (!dir_hold_on) {
+            dir_hold_init(&dir_hold);
+        }
+        const float threshold =
+            float_s32_to_f32(ic_stage_state.state.ic_adaption_controller_state.adaption_controller_config.input_vnr_threshold);
+        if (dir_hold_update(&dir_hold, target_energy, block_energy, float_s32_to_f32(*ic_vnr) >= threshold)) {
+            *ic_vnr = f32_to_float_s32(DIR_HOLD_ADAPT_VNR);
+        }
+    }
+    dir_hold_on = dir_hold_enabled;
     ic_adapt(&ic_stage_state.state);
     *ic_vnr = smoothed_vnr;
 

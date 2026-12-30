@@ -20,6 +20,7 @@ typedef struct {
     int doa_post_aec;       /* aec4: DOA on the echo cancelled mics, echo gate instead of the playback gate */
     int ic_steer_reset;     /* experiment: clear the IC filter when the channels change */
     int ic_fast_hold;
+    int ic_dir_hold;        /* MIC_MODE_BEAM: adapt the IC on speech from outside the beam (audio/dir_hold.h) */
     mic_mode_t mode;
     steer_policy_t policy;
     int ch1_tap;            /* 0 NS, 1 IC, 2 AEC */
