@@ -33,7 +33,46 @@ if((${CMAKE_SYSTEM_NAME} STREQUAL XCORE_XS3A) OR (${CMAKE_SYSTEM_NAME} STREQUAL 
     add_library(core::all ALIAS framework_core_all)
 endif()
 
-add_subdirectory(io)
+## fwk_io, without add_subdirectory(io): its modules/CMakeLists.txt builds
+## lib_mic_array from its own nested submodule (v5.5.0), which has a PDM
+## interrupt deadlock that v6.0.0 fixed. modules/lib_mic_array provides v7.2.0.
+## The rest is fwk_io's list.
+set(FRAMEWORK_IO_ROOT_PATH ${CMAKE_CURRENT_LIST_DIR}/io CACHE STRING "Root folder of framework_io in this cmake project tree")
+foreach(_IO_MODULE i2c i2s spi xud uart)
+    add_subdirectory(io/modules/${_IO_MODULE})
+endforeach()
+
+if((${CMAKE_SYSTEM_NAME} STREQUAL XCORE_XS3A) OR (${CMAKE_SYSTEM_NAME} STREQUAL XCORE_XS2A))
+    add_subdirectory(lib_mic_array/lib_mic_array)
+
+    ## As fwk_io's io::general, io::audio and io::all
+    add_library(framework_io_general INTERFACE)
+    target_link_libraries(framework_io_general
+        INTERFACE
+            lib_i2c
+            lib_spi
+            lib_uart
+            lib_xud
+    )
+    add_library(io::general ALIAS framework_io_general)
+
+    add_library(framework_io_audio INTERFACE)
+    target_link_libraries(framework_io_audio
+        INTERFACE
+            lib_i2s
+            lib_mic_array
+    )
+    add_library(io::audio ALIAS framework_io_audio)
+
+    add_library(framework_io_all INTERFACE)
+    target_link_libraries(framework_io_all
+        INTERFACE
+            io::general
+            io::audio
+    )
+    add_library(io::all ALIAS framework_io_all)
+endif()
+
 add_subdirectory(lib_qspi_fast_read)
 add_subdirectory(rtos)
 add_subdirectory(fph)
